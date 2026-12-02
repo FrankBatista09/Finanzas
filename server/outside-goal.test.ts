@@ -2,7 +2,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { StateResponse } from '../shared/api';
-import { goalProgress, goalWithdrawals } from '../shared/calc';
+import { balances, goalProgress, goalWithdrawals } from '../shared/calc';
 import { seedState } from '../shared/seed';
 import type { OutsideExpense } from '../shared/types';
 import { applyMigrations, createTestDb, migrationFiles } from './d1-node';
@@ -58,6 +58,17 @@ describe('outside expense taken from a goal', () => {
 
     expect((await api.del(`/api/outside-expenses/${created.body.id}`)).status).toBe(200);
     expect(await savedOf(db, goalId)).toBeCloseTo(before, 6);
+  });
+
+  it('does not move any account balance while it is linked to a goal', async () => {
+    const { api, db } = await seeded();
+    const goalId = (await loadState(db, F)).goals[0]!.id;
+    const balance = async () => balances(await loadState(db, F), OCT).accounts.find((a) => a.account.id === 'dr')!.balance;
+    const start = await balance();
+    const o = await api.post<OutsideExpense>('/api/outside-expenses', { ...body, goalId });
+    expect(await balance()).toBeCloseTo(start, 8);
+    await api.patch(`/api/outside-expenses/${o.body.id}`, { goalId: null });
+    expect(await balance()).toBeCloseTo(start - 1000, 8);
   });
 
   it('can be linked, changed or unlinked by editing, and an expense without goal changes nothing', async () => {

@@ -100,7 +100,8 @@ export function OutsideCard({ adding: { control, draft, setDraft } }: { adding: 
               <Td kind="edit">
                 <CellSelect
                   value={draftAccountId}
-                  options={accountOptions(draftAccountId)}
+                  options={draft.goalId ? [{ value: draftAccountId, label: s('outsideGoalNone') }] : accountOptions(draftAccountId)}
+                  disabled={draft.goalId !== ''}
                   minWidth={130}
                   onCommit={(accountId) => setDraft((d) => ({ ...d, accountId }))}
                   label={s('newOutsideAccount')}
@@ -210,9 +211,9 @@ const OutsideRow = memo(function OutsideRow({ row, inMain, inSecond, accounts, g
       <Td kind="edit">
         <CellSelect
           value={row.accountId}
-          options={accounts}
+          options={row.goalId ? [{ value: row.accountId, label: s('outsideGoalNone') }] : accounts}
           onCommit={(accountId) => actions.patchOutside(row.id, { accountId })}
-          disabled={readOnly}
+          disabled={readOnly || !!row.goalId}
           tone="soft"
           label={s('accountOf', named)}
         />
