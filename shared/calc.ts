@@ -423,7 +423,8 @@ export function balances(state: AppState, asOf: MonthKey): Balances {
     // Una transacción con tarjeta de crédito no sale de ninguna cuenta: lo hace el pago de la tarjeta (abajo).
     for (const t of m.tx) if (!isCardTx(t)) move(t.accountId, key, t.amount, t.cur, -1, t.date);
     // Fuera de presupuesto: resta del saldo igual que una transacción, pero monthCalc no lo cuenta.
-    for (const o of outsideOf(m)) move(o.accountId, key, o.amount, o.cur, -1, o.date);
+    // Lo tomado de una meta sale de un dinero que la app no tiene en ninguna cuenta: no mueve saldos.
+    for (const o of outsideOf(m)) if (!o.goalId) move(o.accountId, key, o.amount, o.cur, -1, o.date);
     for (const f of m.fixed) if (f.paid && !isOnCard(f)) move(f.accountId, key, f.amount, f.cur, -1);
     // Lo ÚNICO que la tarjeta le resta a una cuenta: lo que se pagó, en la moneda principal, convertido a la de la
     // cuenta con la última tasa del mes (como un gasto fijo, que tampoco guarda fecha).
