@@ -4,7 +4,7 @@ import { f2 } from '../../../shared/format';
 import { useI18n, useStrings } from '../../i18n';
 import { useFinanzas } from '../../store';
 import { DeleteButton, Dialog, DialogButton, DialogFields, DialogText, Field, Input, Select } from '../../ui';
-import { isFullyPaid, payAmount, payForm, payRest } from './cardPay';
+import { isFullyPaid, payAmount, payForm, payLimit, payRest } from './cardPay';
 import styles from './PayCardDialog.module.css';
 import { MES } from './strings';
 
@@ -25,9 +25,13 @@ export function PayCardDialog({ cardId, onClose }: { cardId: string; onClose: ()
   // The amounts are in the credit card's currency.
   const { total, paid, payments, remainder: left, card } = cardCalc(state, monthKey, cardId);
   const main = card.cur;
-  const fullyPaid = isFullyPaid(left);
-  const amount = payAmount(form.amount, left);
+  // Nothing owed at all (not even purchases outside any month): only review. With the month paid but purchases still
+  // unpaid, a payment is an advance that carries to the next month as a credit.
+  const limit = payLimit(state, monthKey, cardId);
+  const fullyPaid = isFullyPaid(limit);
+  const amount = payAmount(form.amount, limit);
   const valid = !fullyPaid && amount !== null && form.accountId !== '';
+  const advance = amount !== null && amount > Math.max(0, left) + 0.005 ? amount - Math.max(0, left) : 0;
 
   const confirm = () => {
     if (!valid || !actions.payCard(cardId, amount, form.accountId)) return;
@@ -75,7 +79,7 @@ export function PayCardDialog({ cardId, onClose }: { cardId: string; onClose: ()
       )}
       {!fullyPaid && (
         <>
-          <DialogText>{s('payCardBody')}</DialogText>
+          <DialogText>{isFullyPaid(left) ? s('payCardAdvanceBody') : s('payCardBody')}</DialogText>
           <DialogFields>
             <Field label={s('payCardAmount', { currency: main })} htmlFor={`${id}-amount`}>
               <Input
@@ -94,7 +98,13 @@ export function PayCardDialog({ cardId, onClose }: { cardId: string; onClose: ()
               <Select id={`${id}-account`} value={form.accountId} options={accountOptions(form.accountId)} onChange={(accountId) => setForm((f) => ({ ...f, accountId }))} />
             </Field>
           </DialogFields>
-          <DialogText>{amount === null ? s('payCardInvalid') : s('payCardRest', { rest: f2(payRest(form.amount, left)), currency: main })}</DialogText>
+          <DialogText>
+            {amount === null
+              ? s('payCardInvalid')
+              : advance > 0
+                ? s('payCardAdvance', { extra: f2(advance), currency: main })
+                : s('payCardRest', { rest: f2(payRest(form.amount, left)), currency: main })}
+          </DialogText>
         </>
       )}
     </Dialog>

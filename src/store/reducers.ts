@@ -29,9 +29,9 @@ import {
   accountsById,
   budgetRaised,
   budgetsFromLog,
-  cardCalc,
   cardOf,
   cardOffBlocked,
+  cardOwed,
   convert,
   defaultAccount,
   defaultCardId,
@@ -1377,15 +1377,16 @@ export function snapToTotal(amount: number, total: number): number {
 }
 
 /**
- * Añadir un pago de una tarjeta en el mes: un mes abierto, un importe > 0 y no mayor que lo que falta por pagar
- * (calc.cardCalc.remainder), y una cuenta de dinero que exista. Como el servidor (db.payCard): lo demás no se envía.
+ * Añadir un pago de una tarjeta en el mes: un mes abierto, un importe > 0 y no mayor que lo que se debe (calc.cardOwed:
+ * lo que falta del mes más las compras aún sin añadir a un mes; lo que pase de lo que falta del mes es un adelanto que
+ * pasa al mes siguiente como saldo a favor), y una cuenta de dinero que exista. Como el servidor (db.payCard): lo demás no se envía.
  * `date` es hoy; el servidor la lleva al mes si cae fuera. null si no se puede.
  */
 export function cardPayment(state: AppState, key: MonthKey, cardId: string, amount: number, accountId: string, id: string, date: ISODate): Action | null {
   if (!openMonth(state, key) || !hasCard(state, cardId) || !hasMoneyAccount(state, accountId) || !positive(amount)) return null;
-  const left = cardCalc(state, key, cardId).remainder;
-  const paid = snapToTotal(amount, left);
-  return left > 0 && paid <= left ? { type: 'card/pay', key, cardId, payment: { id, date: clampToMonth(date, key), accountId, amount: paid } } : null;
+  const owed = cardOwed(state, key, cardId);
+  const paid = snapToTotal(amount, owed);
+  return owed > 0 && paid <= owed ? { type: 'card/pay', key, cardId, payment: { id, date: clampToMonth(date, key), accountId, amount: paid } } : null;
 }
 
 /**

@@ -3040,7 +3040,7 @@ describe('credit card', () => {
     expect(summary.text).toContain('Credit card "Dollars": total 20.00 USD');
 
     // With no name, the first active one; with a name, that one; it cannot exceed what is owed on that credit card.
-    expect(await fails(env, 'pay_credit_card', { amount: 21, card: 'Dollars' })).toContain('Dollars has 20.00 left to pay');
+    expect(await fails(env, 'pay_credit_card', { amount: 21, card: 'Dollars' })).toContain('Dollars owes 20.00');
     const paid = await call(env, 'pay_credit_card', { amount: 100 });
     expect(paid.data!.creditCard).toMatchObject({ name: 'Visa', paid: 100, remainder: 12000 });
     const paidUsd = await call(env, 'pay_credit_card', { amount: 5, card: 'Dollars', account: 'US account' });

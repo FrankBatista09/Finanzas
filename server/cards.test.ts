@@ -285,7 +285,7 @@ describe('with several credit cards', () => {
     expect(m.body.cards).toEqual(expect.arrayContaining([{ cardId: visa.id, other: 1000, payments: [] }, { cardId: usd.id, other: 20, payments: [] }]));
     // 21 USD is more than that card owes (20).
     const over = await api.post(`/api/months/${OCT}/cards/${usd.id}/pay`, { amount: 21 });
-    expect(over.error?.message).toBe('amount: Dollars has 20.00 left to pay in 2026-10; it cannot be paid for more than that.');
+    expect(over.error?.message).toBe('amount: Dollars owes 20.00 in 2026-10; it cannot be paid for more than that.');
     const paid = await api.post<Month>(`/api/months/${OCT}/cards/${usd.id}/pay`, { amount: 5, accountId: 'us' });
     expect(paid.body.cards!.find((c) => c.cardId === usd.id)!.payments).toMatchObject([{ accountId: 'us', amount: 5 }]);
     expect(paid.body.cards!.find((c) => c.cardId === visa.id)!.payments).toEqual([]);

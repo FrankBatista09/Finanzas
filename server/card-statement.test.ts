@@ -290,3 +290,18 @@ describe('POST exclude-purchases', () => {
     expect((await find(db, 'a')).cardMonth).toBeUndefined();
   });
 });
+
+describe('POST pay: advance payment', () => {
+  it('paying more than the month remainder is an advance, up to what the card owes overall (unpaid purchases count)', async () => {
+    const { api, db } = await seeded();
+    const owed = cardOwed(await state(db), OCT, 'visa');
+    expect(owed).toBeGreaterThan(0);
+    // The month has nothing added yet (remainder 0): the whole unpaid is still payable as an advance, not more.
+    expect((await api.post(`${C}/pay`, { amount: owed + 0.5 })).status).toBe(400);
+    const r = await api.post(`${C}/pay`, { amount: owed / 2 });
+    expect(r.status).toBe(200);
+    const calc = cardCalc(await state(db), OCT, 'visa');
+    expect(calc.paid).toBeCloseTo(owed / 2, 6);
+    expect(calc.remainder).toBeCloseTo(-owed / 2, 6);
+  });
+});
