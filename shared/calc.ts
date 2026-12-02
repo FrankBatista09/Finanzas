@@ -1535,10 +1535,17 @@ export interface GoalProgress {
   target: GoalTarget | null;
 }
 
+/** Los gastos fuera de presupuesto (de cualquier mes) que se toman de la meta `goalId`. */
+export function goalWithdrawals(state: AppState, goalId: string): OutsideExpense[] {
+  return Object.values(state.months).flatMap((m) => outsideOf(m).filter((o) => o.goalId === goalId));
+}
+
 export function goalProgress(state: AppState, goal: Goal): GoalProgress {
   const cur = currentKey(state);
   const mine = state.contribs.filter((c) => c.goalId === goal.id);
-  const saved = mine.reduce((a, c) => a + contribIn(state, c, goal.cur), 0);
+  // Lo tomado de la meta con gastos fuera de presupuesto (con la tasa de su fecha): resta mientras exista el gasto.
+  const taken = goalWithdrawals(state, goal.id).reduce((a, o) => a + convertRow(state, o.date, o.amount, o.cur, goal.cur, null), 0);
+  const saved = mine.reduce((a, c) => a + contribIn(state, c, goal.cur), 0) - taken;
   const approxCur = goal.approxCur ?? state.mainCurrency;
   // Aportes con tasa propia en una meta que NO está en la principal: `saved` los cuenta como siempre (moneda del
   // aporte → moneda de la meta, tasa de su fecha), pero su valor en la principal es el que fijó el usuario y no

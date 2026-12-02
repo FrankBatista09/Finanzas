@@ -195,6 +195,8 @@ export interface OutsideExpense {
   accountId: string;
   amount: number;
   cur: Currency;
+  /** Meta de ahorro de la que se toma el gasto: le resta lo ahorrado (en la moneda de la meta, con la tasa de `date`). Ausente/null = de ninguna. */
+  goalId?: string | null;
 }
 
 /** Envío de dinero de una cuenta a otra (p. ej. US account → DR account por Remitly). */

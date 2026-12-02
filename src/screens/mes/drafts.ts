@@ -126,10 +126,12 @@ export interface OutsideDraft extends Paying {
   name: string;
   amount: number;
   desc: string;
+  /** '' = from no goal. */
+  goalId: string;
 }
 
 export function newOutsideDraft(): OutsideDraft {
-  return { date: null, name: '', amount: 0, desc: '', cur: null, accountId: null };
+  return { date: null, name: '', amount: 0, desc: '', goalId: '', cur: null, accountId: null };
 }
 
 /** A name and an amount greater than 0. */
@@ -146,12 +148,13 @@ export function outsideInput(draft: OutsideDraft, draftDate: ISODate, ctx: Draft
     amount: draft.amount,
     cur: draftCurrency(draft, ctx),
     ...(account && { accountId: account.id }),
+    ...(draft.goalId && { goalId: draft.goalId }),
   };
 }
 
 /** Like transactions: what is specific to each expense is cleared; date, currency and account stay to enter several in a row. */
 export function afterOutsideAdded(draft: OutsideDraft): OutsideDraft {
-  return { ...draft, name: '', amount: 0, desc: '' };
+  return { ...draft, name: '', amount: 0, desc: '', goalId: '' };
 }
 
 // ── Transfer ─────────────────────────────────────────────────────────────────

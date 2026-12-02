@@ -423,8 +423,10 @@ export interface OutsideCreate {
   accountId?: string;
   amount: number;
   cur?: Currency;
+  /** Meta de la que se toma el gasto (debe existir). Sin indicar: de ninguna. */
+  goalId?: string | null;
 }
-export type OutsidePatch = Partial<Pick<OutsideExpense, 'date' | 'name' | 'desc' | 'accountId' | 'amount' | 'cur'>>;
+export type OutsidePatch = Partial<Pick<OutsideExpense, 'date' | 'name' | 'desc' | 'accountId' | 'amount' | 'cur' | 'goalId'>>;
 
 /** `id`: el de la fila nueva (el cliente lo manda para que lo optimista y lo confirmado coincidan). */
 export interface MoveOutsideRequest {

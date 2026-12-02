@@ -2,12 +2,13 @@ import { memo, useMemo, useState } from 'react';
 import { outsideOf, outsideSummary } from '../../../shared/calc';
 import { CURRENCIES } from '../../../shared/constants';
 import { f2 } from '../../../shared/format';
-import type { OutsideExpense } from '../../../shared/types';
+import type { Goal, OutsideExpense } from '../../../shared/types';
 import { useI18n, useStrings } from '../../i18n';
 import { useFinanzas } from '../../store';
 import type { AccountOption, Actions } from '../../store';
 import { AddButton, AddRow, AddRowButton, ExpandableCard, CardHeader, CellDate, CellNumber, CellSelect, CellText, DeleteButton, Num, SheetTable, Td, Th, useAddRow } from '../../ui';
 import type { AddRowControl } from '../../ui';
+import { goalOptions } from '../ahorros/model';
 import { afterOutsideAdded, canAddOutside, draftAccount, draftCurrency, newOutsideDraft, outsideInput } from './drafts';
 import type { OutsideDraft } from './drafts';
 import { NotesCell } from './NotesCell';
@@ -64,12 +65,13 @@ export function OutsideCard({ adding: { control, draft, setDraft } }: { adding: 
         }
         action={!readOnly && <AddRowButton control={control}>{s('addOutside')}</AddRowButton>}
       />
-      <SheetTable minWidth={900} label={s('outsideTitle')}>
+      <SheetTable minWidth={1020} label={s('outsideTitle')}>
         <thead>
           <tr>
             <Th width={128}>{t('date')}</Th>
             <Th>{s('description')}</Th>
             <Th>{t('account')}</Th>
+            <Th>{s('outsideGoal')}</Th>
             <Th align="right" width={100}>
               {t('amount')}
             </Th>
@@ -102,6 +104,15 @@ export function OutsideCard({ adding: { control, draft, setDraft } }: { adding: 
                   minWidth={130}
                   onCommit={(accountId) => setDraft((d) => ({ ...d, accountId }))}
                   label={s('newOutsideAccount')}
+                />
+              </Td>
+              <Td kind="edit">
+                <CellSelect
+                  value={draft.goalId}
+                  options={goalChoices(state.goals, draft.goalId, s('outsideGoalNone'))}
+                  minWidth={130}
+                  onCommit={(goalId) => setDraft((d) => ({ ...d, goalId }))}
+                  label={s('newOutsideGoal')}
                 />
               </Td>
               <Td kind="edit">
@@ -149,6 +160,7 @@ export function OutsideCard({ adding: { control, draft, setDraft } }: { adding: 
                   inMain={money.main}
                   inSecond={money.second}
                   accounts={rowAccountOptions(visible, accounts, o.accountId)}
+                  goals={goalChoices(state.goals, o.goalId ?? '', s('outsideGoalNone'))}
                   readOnly={readOnly}
                   actions={actions}
                 />
@@ -165,11 +177,18 @@ interface OutsideRowProps {
   inMain: number;
   inSecond: number | null;
   accounts: readonly AccountOption[];
+  goals: readonly { value: string; label: string }[];
   readOnly: boolean;
   actions: Actions;
 }
 
-const OutsideRow = memo(function OutsideRow({ row, inMain, inSecond, accounts, readOnly, actions }: OutsideRowProps) {
+/** "No goal" plus the goals; a goal that no longer exists shows as a dash instead of its id. */
+function goalChoices(goals: readonly Goal[], current: string, none: string): { value: string; label: string }[] {
+  const options = [{ value: '', label: none }, ...goalOptions(goals)];
+  return current === '' || options.some((o) => o.value === current) ? options : [...options, { value: current, label: '—' }];
+}
+
+const OutsideRow = memo(function OutsideRow({ row, inMain, inSecond, accounts, goals, readOnly, actions }: OutsideRowProps) {
   const { t } = useI18n();
   const s = useStrings(MES);
   const named = { name: row.name };
@@ -196,6 +215,16 @@ const OutsideRow = memo(function OutsideRow({ row, inMain, inSecond, accounts, r
           disabled={readOnly}
           tone="soft"
           label={s('accountOf', named)}
+        />
+      </Td>
+      <Td kind="edit">
+        <CellSelect
+          value={row.goalId ?? ''}
+          options={goals}
+          onCommit={(goalId) => actions.patchOutside(row.id, { goalId: goalId || null })}
+          disabled={readOnly}
+          tone="soft"
+          label={s('goalOf', named)}
         />
       </Td>
       <Td kind="edit">

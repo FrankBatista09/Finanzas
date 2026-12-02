@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { goalWithdrawals } from '../../../shared/calc';
 import { CURRENCIES, MAX_LEN } from '../../../shared/constants';
 import type { Goal } from '../../../shared/types';
 import { useI18n, useStrings } from '../../i18n';
@@ -39,6 +40,8 @@ export function GoalDialog({ goal, onClose }: GoalDialogProps) {
   const planError = errors.includes('months') ? s('errorMonths') : tried && errors.includes('amount') ? s('errorAmount') : null;
   const summary = planSummary(form);
   const contribCount = goal ? state.contribs.filter((c) => c.goalId === goal.id).length : 0;
+  const takenCount = goal ? goalWithdrawals(state, goal.id).length : 0;
+  const blocked = contribCount + takenCount > 0;
 
   const save = () => {
     if (errors.length > 0) {
@@ -67,12 +70,12 @@ export function GoalDialog({ goal, onClose }: GoalDialogProps) {
           {goal && (
             <div className={styles.remove}>
               {/* A goal with contributions cannot be deleted (the server would answer 409): the button says so instead of failing. */}
-              <DialogButton variant="danger" onClick={() => confirmRemove.request(goal.name)} disabled={contribCount > 0} aria-describedby={contribCount > 0 ? `${id}-blocked` : undefined}>
+              <DialogButton variant="danger" onClick={() => confirmRemove.request(goal.name)} disabled={blocked} aria-describedby={blocked ? `${id}-blocked` : undefined}>
                 {s('deleteGoal')}
               </DialogButton>
-              {contribCount > 0 && (
+              {blocked && (
                 <span id={`${id}-blocked`} className={styles.removeHint}>
-                  {s('deleteGoalBlocked', { count: contribCount })}
+                  {contribCount > 0 ? s('deleteGoalBlocked', { count: contribCount }) : s('deleteGoalBlockedOutside', { count: takenCount })}
                 </span>
               )}
             </div>
