@@ -52,7 +52,7 @@ import {
   accountsById,
   budgetsFromLog,
   cardAccountFor,
-  cardCalc,
+  cardOwed,
   cardOffBlocked,
   cardPurchases,
   chargedTo,
@@ -1854,11 +1854,13 @@ export async function payCard(db: D1Database, userId: string, key: MonthKey, car
   const card = state.cards.find((c) => c.id === cardId);
   if (!card) throw notFoundError(NO_CARD);
   if (month.closed) throw monthClosedError(key);
-  const { remainder } = cardCalc(state, key, cardId);
+  // What is owed overall: what is left of the month plus the purchases no month has taken yet. Paying more than the
+  // month's remainder is an advance (the excess carries to the next month as a credit); never more than is owed.
+  const owed = cardOwed(state, key, cardId);
   // Tolerancia de coma flotante: el diálogo propone lo que falta tal cual y no debe rechazarse por un 1e-12.
-  if (!(remainder > 1e-6)) throw validationError(`There is nothing left to pay on ${card.name} in ${key}.`);
-  if (!(input.amount <= remainder + 1e-6)) {
-    throw validationError(`amount: ${card.name} has ${remainder.toFixed(2)} left to pay in ${key}; it cannot be paid for more than that.`);
+  if (!(owed > 1e-6)) throw validationError(`There is nothing left to pay on ${card.name} in ${key}.`);
+  if (!(input.amount <= owed + 1e-6)) {
+    throw validationError(`amount: ${card.name} owes ${owed.toFixed(2)} in ${key}; it cannot be paid for more than that.`);
   }
   if (input.date !== undefined && !inMonth(input.date, key)) throw outsideMonth('date', key);
   const accountId = input.accountId ?? cardAccountFor(state, key, cardId)?.id;
@@ -1874,7 +1876,7 @@ export async function payCard(db: D1Database, userId: string, key: MonthKey, car
            FROM months m JOIN accounts a ON a.user_id = m.user_id AND a.id = ?6 ${moneyOnly('a')}
            WHERE m.user_id = ?1 AND m.key = ?2 AND m.closed = 0`,
         )
-        .bind(userId, key, input.id ?? newId(), input.date ?? entryDate(key, now), Math.min(input.amount, remainder), accountId, cardId),
+        .bind(userId, key, input.id ?? newId(), input.date ?? entryDate(key, now), Math.min(input.amount, owed), accountId, cardId),
       ...monthStatements(db, userId, key),
     ]);
   } catch (err) {

@@ -216,7 +216,7 @@ describe('other charges and credit card payment', () => {
     const snapshot = JSON.stringify(await loadState(db, F));
     const pay = (body: unknown, key = OCT) => api.post(`/api/months/${key}/cards/card/pay`, body);
     const bad: [unknown, number, unknown][] = [
-      [{ amount: 1000.01 }, 400, 'amount: Credit card has 1000.00 left to pay in 2026-10; it cannot be paid for more than that.'],
+      [{ amount: 1000.01 }, 400, 'amount: Credit card owes 1000.00 in 2026-10; it cannot be paid for more than that.'],
       [{ amount: 10, date: '2026-09-30' }, 400, 'Invalid data: date: must be a date in 2026-10'],
       [{ amount: 0 }, 400, 'Invalid data: amount: must be greater than 0'],
       [{ amount: -5 }, 400, 'Invalid data: amount: must be greater than 0'],
@@ -235,7 +235,7 @@ describe('other charges and credit card payment', () => {
     expect(JSON.stringify(await loadState(db, F))).toBe(snapshot);
     // Exactly what is left can be paid; after that there is nothing left.
     expect((await pay({ amount: 400 })).status).toBe(200);
-    expect((await pay({ amount: 600.01 })).error?.message).toBe('amount: Credit card has 600.00 left to pay in 2026-10; it cannot be paid for more than that.');
+    expect((await pay({ amount: 600.01 })).error?.message).toBe('amount: Credit card owes 600.00 in 2026-10; it cannot be paid for more than that.');
     expect((await pay({ amount: 600 })).status).toBe(200);
     expect((await pay({ amount: 1 })).status).toBe(400);
   });
