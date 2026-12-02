@@ -35,6 +35,7 @@ import {
   convert,
   defaultAccount,
   defaultCardId,
+  goalWithdrawals,
   isCardTx,
   isMoneyAccount,
   leftoverFor,
@@ -655,6 +656,7 @@ export function outsideChange(state: AppState, patch: OutsidePatch): OutsidePatc
     amount: notAmount,
     cur: notCurrency,
     accountId: (id) => !hasMoneyAccount(state, id),
+    goalId: (id) => id !== null && !state.goals.some((g) => g.id === id),
   });
 }
 
@@ -750,6 +752,8 @@ export interface OutsideInput {
   amount: number;
   /** Sin indicar: la moneda de la cuenta. */
   cur?: Currency;
+  /** Meta de la que se toma el gasto. Sin indicar: de ninguna. */
+  goalId?: string;
 }
 
 export interface TransferInput {
@@ -867,7 +871,8 @@ export function newOutside(state: AppState, monthKey: MonthKey, input: OutsideIn
   const account = state.accounts.find((a) => a.id === accountId);
   const cur = input.cur ?? account?.currency;
   if (!state.months[monthKey] || !name || !isISODate(input.date) || !positive(input.amount) || !account || !cur || !isCurrency(cur)) return null;
-  return { id, monthKey, date: input.date, name, desc: (input.desc ?? '').trim(), accountId: account.id, amount: input.amount, cur };
+  if (input.goalId && !state.goals.some((g) => g.id === input.goalId)) return null;
+  return { id, monthKey, date: input.date, name, desc: (input.desc ?? '').trim(), accountId: account.id, amount: input.amount, cur, ...(input.goalId && { goalId: input.goalId }) };
 }
 
 /**
@@ -1245,9 +1250,9 @@ export function goalChange(state: AppState, id: string, patch: GoalPatch): GoalP
   return out;
 }
 
-/** Una meta con aportes no se puede eliminar (el servidor respondería 409): antes hay que borrar o mover sus aportes. */
+/** Una meta con aportes o con gastos tomados de ella no se puede eliminar (el servidor respondería 409): antes hay que borrarlos o moverlos. */
 export function canRemoveGoal(state: AppState, id: string): boolean {
-  return state.goals.some((g) => g.id === id) && !state.contribs.some((c) => c.goalId === id);
+  return state.goals.some((g) => g.id === id) && !state.contribs.some((c) => c.goalId === id) && goalWithdrawals(state, id).length === 0;
 }
 
 // ── Tarjetas de crédito ──────────────────────────────────────────────────────

@@ -204,6 +204,7 @@ interface OutsideRow {
   account_id: string;
   amount: number;
   currency: Currency;
+  goal_id: string | null;
   sort: number;
 }
 
@@ -353,7 +354,17 @@ function toCardPayment(r: CardPaymentRow): CardPayment {
 }
 
 function toOutside(r: OutsideRow): OutsideExpense {
-  return { id: r.id, monthKey: r.month_key, date: r.date, name: r.name, desc: r.description, accountId: r.account_id, amount: r.amount, cur: r.currency };
+  return {
+    id: r.id,
+    monthKey: r.month_key,
+    date: r.date,
+    name: r.name,
+    desc: r.description,
+    accountId: r.account_id,
+    amount: r.amount,
+    cur: r.currency,
+    ...(r.goal_id && { goalId: r.goal_id }),
+  };
 }
 
 function toTransfer(r: TransferRow): Transfer {
@@ -509,6 +520,7 @@ const TX_INSERT = [
   'card_fixed_id',
 ];
 const OUTSIDE_INSERT = ['user_id', 'id', 'month_key', 'date', 'name', 'description', 'account_id', 'amount', 'currency', 'sort'];
+const OUTSIDE_INSERT_GOAL = [...OUTSIDE_INSERT, 'goal_id'];
 const INCOME_INSERT = ['user_id', 'id', 'date', 'description', 'account_id', 'amount', 'currency', 'budget', 'rate', 'recurring'];
 const GOAL_INSERT = ['user_id', 'id', 'name', 'currency', 'monthly', 'start_month', 'end_month', 'approx_currency', 'sort'];
 const CONTRIBUTION_INSERT = ['user_id', 'id', 'goal_id', 'date', 'amount', 'currency', 'rate', 'account_id', 'income_id'];
@@ -2230,23 +2242,31 @@ export async function deleteTransaction(db: D1Database, userId: string, id: stri
 
 // ── Fuera de presupuesto ─────────────────────────────────────────────────────
 
-const OUTSIDE_PATCH = { date: 'date', name: 'name', desc: 'description', accountId: 'account_id', amount: 'amount', cur: 'currency' } as const;
+const OUTSIDE_PATCH = { date: 'date', name: 'name', desc: 'description', accountId: 'account_id', amount: 'amount', cur: 'currency', goalId: 'goal_id' } as const;
 const NO_OUTSIDE = 'Outside-budget expense not found.';
+
+/** Una meta indicada debe existir (null/ausente = de ninguna). */
+async function requireGoal(db: D1Database, userId: string, goalId: string | null | undefined): Promise<void> {
+  if (!goalId) return;
+  const goal = await db.prepare('SELECT 1 AS found FROM goals WHERE user_id = ? AND id = ?').bind(userId, goalId).first();
+  if (!goal) throw validationError(NO_GOAL);
+}
 
 /** Sin `accountId` sale de la cuenta por defecto; sin `cur`, la moneda de la cuenta. Va al final de la lista del mes. */
 export async function createOutside(db: D1Database, userId: string, input: OutsideCreate): Promise<OutsideExpense> {
   const accountId = input.accountId ?? (await defaultAccountId(db, userId));
+  await requireGoal(db, userId, input.goalId);
   const row = await firstOrConflict<OutsideRow>(
     db
       .prepare(
-        `INSERT INTO outside_expenses (${OUTSIDE_INSERT.join(', ')})
+        `INSERT INTO outside_expenses (${OUTSIDE_INSERT_GOAL.join(', ')})
          SELECT m.user_id, ?2, m.key, ?4, ?5, ?6, a.id, ?8, COALESCE(?9, a.currency),
-                COALESCE((SELECT MAX(sort) FROM outside_expenses WHERE user_id = m.user_id AND month_key = m.key), -1) + 1
+                COALESCE((SELECT MAX(sort) FROM outside_expenses WHERE user_id = m.user_id AND month_key = m.key), -1) + 1, ?10
          FROM months m JOIN accounts a ON a.user_id = m.user_id AND a.id = ?7 ${moneyOnly('a')}
          WHERE m.user_id = ?1 AND m.key = ?3 AND m.closed = 0
          RETURNING *`,
       )
-      .bind(userId, input.id ?? newId(), input.monthKey, input.date, input.name, input.desc ?? '', accountId, input.amount, input.cur ?? null),
+      .bind(userId, input.id ?? newId(), input.monthKey, input.date, input.name, input.desc ?? '', accountId, input.amount, input.cur ?? null, input.goalId ?? null),
   );
   if (!row) throw await createError(db, userId, input.monthKey, [accountId]);
   return toOutside(row);
@@ -2254,6 +2274,7 @@ export async function createOutside(db: D1Database, userId: string, input: Outsi
 
 export async function patchOutside(db: D1Database, userId: string, id: string, patch: OutsidePatch): Promise<OutsideExpense> {
   const sets = setClause<OutsidePatch>(OUTSIDE_PATCH, patch);
+  await requireGoal(db, userId, patch.goalId);
   return toOutside(await patchInMonth<OutsideRow>(db, userId, 'outside_expenses', id, sets, NO_OUTSIDE, patchedAccount(patch)));
 }
 
@@ -2653,13 +2674,14 @@ export async function deleteGoal(db: D1Database, userId: string, id: string): Pr
   const row = await db
     .prepare(
       `DELETE FROM goals WHERE user_id = ?1 AND id = ?2
-       AND NOT EXISTS (SELECT 1 FROM contributions WHERE user_id = ?1 AND goal_id = ?2) RETURNING id`,
+       AND NOT EXISTS (SELECT 1 FROM contributions WHERE user_id = ?1 AND goal_id = ?2)
+       AND NOT EXISTS (SELECT 1 FROM outside_expenses WHERE user_id = ?1 AND goal_id = ?2) RETURNING id`,
     )
     .bind(userId, id)
     .first();
   if (row) return;
   const exists = await db.prepare('SELECT 1 AS found FROM goals WHERE user_id = ? AND id = ?').bind(userId, id).first();
-  throw exists ? conflictError('The goal has contributions: delete or move them before deleting it.') : notFoundError(NO_GOAL);
+  throw exists ? conflictError('The goal has contributions or expenses taken from it: delete or move them before deleting it.') : notFoundError(NO_GOAL);
 }
 
 // ── Aportes ──────────────────────────────────────────────────────────────────
@@ -2963,8 +2985,8 @@ function dataStatements(db: D1Database, userId: string, state: UserData, stamp: 
     ...insertMany(
       db,
       'outside_expenses',
-      OUTSIDE_INSERT,
-      months.flatMap((m) => outsideOf(m).map((o, i) => [userId, o.id, m.key, o.date, o.name, o.desc, o.accountId, o.amount, o.cur, i])),
+      OUTSIDE_INSERT_GOAL,
+      months.flatMap((m) => outsideOf(m).map((o, i) => [userId, o.id, m.key, o.date, o.name, o.desc, o.accountId, o.amount, o.cur, i, o.goalId ?? null])),
     ),
     ...insertMany(
       db,

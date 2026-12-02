@@ -1759,7 +1759,7 @@ describe('goals', () => {
     const { api } = await seeded();
     const r = await api.del('/api/goals/turkey');
     expect(r.status).toBe(409);
-    expect(r.error).toEqual({ code: 'conflict', message: 'The goal has contributions: delete or move them before deleting it.' });
+    expect(r.error).toEqual({ code: 'conflict', message: 'The goal has contributions or expenses taken from it: delete or move them before deleting it.' });
     expect((await api.get<Goal[]>('/api/goals')).body).toHaveLength(3);
     // Without contributions (deleted or moved to another goal) it can now be deleted.
     await api.del('/api/contributions/seed-ct-1');

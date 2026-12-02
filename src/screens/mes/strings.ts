@@ -235,6 +235,10 @@ export const MES = defineStrings({
     newOutsideAmount: 'Amount of the new outside-budget expense',
     newOutsideCurrency: 'Currency of the new outside-budget expense',
     newOutsideNotes: 'Description of the new outside-budget expense',
+    outsideGoal: 'From goal',
+    outsideGoalNone: 'None',
+    newOutsideGoal: 'Goal the new outside-budget expense is taken from',
+    goalOf: 'Goal {name} is taken from',
     moveOutside: 'Move {name} outside the budget',
     moveToBudget: 'Move {name} back to the budget',
 
@@ -462,6 +466,10 @@ export const MES = defineStrings({
     newOutsideAmount: 'Monto del nuevo gasto fuera de presupuesto',
     newOutsideCurrency: 'Moneda del nuevo gasto fuera de presupuesto',
     newOutsideNotes: 'Descripción del nuevo gasto fuera de presupuesto',
+    outsideGoal: 'De la meta',
+    outsideGoalNone: 'Ninguna',
+    newOutsideGoal: 'Meta de la que se toma el nuevo gasto fuera de presupuesto',
+    goalOf: 'Meta de la que se toma {name}',
     moveOutside: 'Mover {name} fuera del presupuesto',
     moveToBudget: 'Devolver {name} al presupuesto',
 
@@ -688,6 +696,10 @@ export const MES = defineStrings({
     newOutsideAmount: 'Yeni bütçe dışı giderin tutarı',
     newOutsideCurrency: 'Yeni bütçe dışı giderin para birimi',
     newOutsideNotes: 'Yeni bütçe dışı giderin açıklaması',
+    outsideGoal: 'Hedeften',
+    outsideGoalNone: 'Yok',
+    newOutsideGoal: 'Yeni bütçe dışı giderin alındığı hedef',
+    goalOf: '{name} giderinin alındığı hedef',
     moveOutside: '{name} giderini bütçe dışına taşı',
     moveToBudget: '{name} giderini bütçeye geri taşı',
 

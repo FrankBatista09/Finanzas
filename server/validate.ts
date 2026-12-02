@@ -303,6 +303,7 @@ export const outsideCreateSchema = z.strictObject({
   accountId: id().optional(),
   amount: positive(),
   cur: currency().optional(),
+  goalId: id().nullable().optional(),
 }) satisfies z.ZodType<OutsideCreate>;
 
 export const outsidePatchSchema = z.strictObject({
@@ -312,6 +313,7 @@ export const outsidePatchSchema = z.strictObject({
   accountId: id().optional(),
   amount: nonNegative().optional(),
   cur: currency().optional(),
+  goalId: id().nullable().optional(),
 }) satisfies z.ZodType<OutsidePatch>;
 
 // El cuerpo de los dos "mover" es opcional: lo normal es mandar solo el id de la fila nueva.
